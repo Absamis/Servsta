@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>Servsta — One-Click Service Launcher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">▶</div>
+        <div class="brand-text">
+          <h1>Servsta</h1>
+          <span id="summaryPill" class="summary-pill">0 / 0 running</span>
+        </div>
+      </div>
+
+      <div class="topbar-search">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search services, commands, or folders..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="topbar-actions">
+        <button id="startAllBtn" class="btn btn-success" title="Start all registered services">
+          <span>▶</span> Start All
+        </button>
+        <button id="stopAllBtn" class="btn btn-danger-outline" title="Stop all running services">
+          <span>■</span> Stop All
+        </button>
+        <button id="addServiceBtn" class="btn btn-primary">
+          <span>＋</span> Add Service
+        </button>
+        <button id="settingsBtn" class="btn btn-ghost" title="Settings & Backup">
+          ⚙ Settings
+        </button>
+      </div>
+    </header>
+
+    <!-- Group Filter Strip -->
+    <div class="filter-bar">
+      <div id="groupFilters" class="group-filters"></div>
+      <div class="filter-right">
+        <button id="toggleConsoleBtn" class="btn btn-sm btn-ghost">Hide Console</button>
+      </div>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main id="workspace" class="workspace">
+      <section class="services-pane" aria-label="Registered Services">
+        <div id="servicesContainer" class="services-container"></div>
+      </section>
+
+      <section id="consolePane" class="console-pane" aria-label="Live Console">
+        <div class="console-header">
+          <div class="console-title-wrap">
+            <span id="consoleStatusDot" class="status-dot status-stopped"></span>
+            <div>
+              <div id="consoleTitle" class="console-title">Select a service to view logs</div>
+              <div id="consoleMeta" class="console-meta">No service selected</div>
+            </div>
+          </div>
+          <div class="console-actions">
+            <button id="consoleStartStopBtn" class="btn btn-sm btn-success" disabled>Start</button>
+            <button id="consoleRestartBtn" class="btn btn-sm btn-ghost" disabled>Restart</button>
+            <label class="autoscroll-toggle" title="Auto-scroll to latest logs">
+              <input id="autoScrollCheck" type="checkbox" checked />
+              <span>Auto-scroll</span>
+            </label>
+            <button id="copyLogsBtn" class="btn btn-sm btn-ghost" disabled>Copy</button>
+            <button id="clearLogsBtn" class="btn btn-sm btn-ghost" disabled>Clear</button>
+          </div>
+        </div>
+        <div id="consoleOutput" class="console-output">
+          <div class="console-placeholder">
+            Click <strong>Logs</strong> on any service card (or start a service) to watch live stdout &amp; stderr here.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Service Modal -->
+  <div id="serviceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="serviceModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="serviceModalTitle">Add Service</h2>
+        <button id="closeServiceModal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="presets-row">
+        <span class="presets-label">Quick templates:</span>
+        <button type="button" class="chip-btn" data-preset="frontend">Frontend (npm run start)</button>
+        <button type="button" class="chip-btn" data-preset="vite">Frontend (npm run dev)</button>
+        <button type="button" class="chip-btn" data-preset="php">PHP Server</button>
+        <button type="button" class="chip-btn" data-preset="laravel">Laravel Artisan</button>
+        <button type="button" class="chip-btn" data-preset="ngrok">Ngrok Tunnel</button>
+      </div>
+
+      <form id="serviceForm" class="modal-body">
+        <input type="hidden" id="svcId" />
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Service Name *</span>
+            <input id="svcName" type="text" placeholder="e.g. Frontend Admin App" required />
+          </label>
+
+          <label class="field">
+            <span>Group</span>
+            <input id="svcGroup" type="text" list="groupSuggestions" placeholder="e.g. Frontend" />
+            <datalist id="groupSuggestions">
+              <option value="Frontend"></option>
+              <option value="Backend"></option>
+              <option value="Tunnels"></option>
+              <option value="Database"></option>
+              <option value="Tools"></option>
+            </datalist>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Command to Run in CMD *</span>
+          <input id="svcCommand" type="text" class="mono-input" placeholder="e.g. npm run start" required />
+        </label>
+
+        <label class="field">
+          <span>Working Directory (Project Folder) *</span>
+          <div class="input-with-btn">
+            <input id="svcCwd" type="text" class="mono-input" placeholder="e.g. C:\projects\my-frontend" required />
+            <button type="button" id="browseFolderBtn" class="btn btn-ghost">Browse...</button>
+          </div>
+        </label>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Launch Mode</span>
+            <select id="svcMode">
+              <option value="embedded">Built-in Live Console (inside Servsta)</option>
+              <option value="external_cmd">External CMD Window (visible cmd.exe)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Local Port (Optional)</span>
+            <input id="svcPort" type="text" placeholder="e.g. 3000" />
+          </label>
+        </div>
+
+        <label class="checkbox-field">
+          <input id="svcAutoStart" type="checkbox" />
+          <span>Auto-start this service when Servsta opens</span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelServiceModal" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Service</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Settings &amp; Backup</h2>
+        <button id="closeSettingsModal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="checkbox-field">
+          <input id="setLaunchOnBoot" type="checkbox" />
+          <div>
+            <strong>Launch Servsta when Windows starts</strong>
+            <div class="hint">Automatically open Servsta after system restart/login</div>
+          </div>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="setAutoStartServices" type="checkbox" />
+          <div>
+            <strong>Auto-start marked services on launch</strong>
+            <div class="hint">Immediately run services that have "Auto-start" checked</div>
+          </div>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="setMinimizeToTray" type="checkbox" />
+          <div>
+            <strong>Minimize to System Tray on close</strong>
+            <div class="hint">Keep services running in the background when you click X (use Tray → Quit to stop all)</div>
+          </div>
+        </label>
+
+        <div class="divider"></div>
+
+        <div class="backup-row">
+          <button type="button" id="exportConfigBtn" class="btn btn-ghost">Export Services JSON</button>
+          <button type="button" id="importConfigBtn" class="btn btn-ghost">Import Services JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

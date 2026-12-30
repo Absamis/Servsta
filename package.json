@@ -1,0 +1,20 @@
+{
+  "name": "servsta",
+  "version": "1.0.0",
+  "description": "One-click desktop service & command launcher for local dev workflows",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "service-manager",
+    "launcher",
+    "electron",
+    "cmd",
+    "dev-tools"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
